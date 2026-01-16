@@ -1,7 +1,7 @@
 # Bybit Trading Monitor v2
 
 Multi-strategy real-time terminal UI for monitoring paper trading performance.
-Supports CTA + DGT strategies with per-symbol metrics and health monitoring.
+Supports Trend + Grid strategies with per-symbol metrics and health monitoring.
 
 ## Features
 
@@ -61,7 +61,7 @@ python -m src.monitor --refresh-rate 2.0
 ```
 ╔══════════════════════════════════════════════════════════════════════════════╗
 ║                      📊 BYBIT TRADING MONITOR v2                               ║
-║              Multi-Strategy Paper Trading Dashboard | CTA + DGT               ║
+║              Multi-Strategy Paper Trading Dashboard | Trend + Grid            ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 ┌─────────────────────┬────────────────────────────────┬─────────────────────────┐
 │  💰 Portfolio       │      📜 Recent Trades          │  📈 Per-Symbol Perf     │
@@ -80,13 +80,13 @@ python -m src.monitor --refresh-rate 2.0
 ├─────────────────────┤                                ├─────────────────────────┤
 │  ⚙️ Strategy Config │                                │  🛡️ Risk Events        │
 │                     │                                │                         │
-│  Quant Team v2      │                                │  Time  Sym  Lvl  Action │
+│  Strategy v2        │                                │  Time  Sym  Lvl  Action │
 │  ─────────────────  │                                │  12:30 BTC  🟢   OK     │
 │  BTC: SL=2.5 TP=5.0│                                │  12:25 ETH  🟡   OK     │
 │  ETH: SL=3.0 TP=5.0│                                │  12:20 SOL  🔴   BLOCKED│
 │  SOL: SL=4.5 TP=6.0│                                │                         │
 └─────────────────────┴────────────────────────────────┴─────────────────────────┘
-  📊 Bybit Trading Monitor v2 | Paper Trading Mode | CTA: *USDT | DGT: *USDC
+  📊 Bybit Trading Monitor v2 | Paper Trading Mode | Trend: *USDT | Grid: *USDT
 ```
 
 ## New Features in v2
@@ -119,7 +119,7 @@ Monitor risk model decisions:
 - 🔴 RED - Signal blocked
 
 ### Strategy Configuration Display
-Shows Quant Team v2 optimized parameters:
+Shows optimized parameters:
 - Per-symbol SL/TP ATR multipliers
 - ADX thresholds
 - Validated Sharpe ratios from backtest
@@ -147,7 +147,7 @@ The monitor reads from these log files:
 - Strategy health monitoring panel
 - Risk event logging panel
 - Strategy configuration display
-- Support for CTA (*USDT) + DGT (*USDC) strategies
+- Support for Trend + Grid strategies
 
 ### v1.0.0 (2026-01-10)
 - Initial release

@@ -3,11 +3,11 @@
 Bybit Trading Monitor v2 - Multi-Strategy Real-time Terminal UI.
 
 A Rich-based terminal monitor for tracking multi-strategy paper trading performance.
-Supports CTA + DGT strategies with per-symbol metrics and health monitoring.
+Supports Trend + Grid strategies with per-symbol metrics and health monitoring.
 
 Features:
 - Real-time P&L tracking (Portfolio & Per-Symbol)
-- Multi-strategy comparison (CTA vs DGT)
+- Multi-strategy comparison (Trend vs Grid)
 - Health score monitoring
 - Risk event logging
 - Position monitoring
@@ -54,7 +54,7 @@ class TradeRecord:
     fee: float
     net_pnl: float
     exit_reason: str
-    strategy: str = "CTA"  # CTA or DGT
+    strategy: str = "Trend"  # Trend or Grid
 
 
 @dataclass
@@ -84,7 +84,7 @@ class PerformanceSnapshot:
     winning_trades: int
     losing_trades: int
     win_rate: float
-    # DGT specific fields
+    # Grid specific fields
     cta_unrealized_pnl: float = 0.0
     dgt_unrealized_pnl: float = 0.0
     dgt_inventory_value: float = 0.0
@@ -133,8 +133,8 @@ class SymbolPerformance:
 
 
 @dataclass
-class DGTStatus:
-    """DGT strategy status for a symbol."""
+class GridStatus:
+    """Grid strategy status for a symbol."""
     symbol: str
     adx: float = 0.0
     state: str = "UNKNOWN"
@@ -205,7 +205,7 @@ class TradingDataReader:
                         fee=float(row.get('fee', 0)),
                         net_pnl=float(row.get('net_pnl', 0)),
                         exit_reason=row.get('exit_reason', ''),
-                        strategy=row.get('strategy', 'CTA')
+                        strategy=row.get('strategy', 'Trend')
                     ))
                 except Exception:
                     continue
@@ -241,7 +241,7 @@ class TradingDataReader:
                 winning_trades=int(row.get('winning_trades', 0)),
                 losing_trades=int(row.get('losing_trades', 0)),
                 win_rate=float(row.get('win_rate', 0)),
-                # DGT specific fields
+                # Grid specific fields
                 cta_unrealized_pnl=float(row.get('cta_unrealized_pnl', 0)),
                 dgt_unrealized_pnl=float(row.get('dgt_unrealized_pnl', 0)),
                 dgt_inventory_value=float(row.get('dgt_inventory_value', 0))
@@ -254,7 +254,7 @@ class TradingDataReader:
         """Read signal records.
 
         Handles inconsistent CSV formats by using on_bad_lines='skip'.
-        Returns a mix of CTA and DGT signals to ensure both strategies are represented.
+        Returns a mix of Trend and Grid signals to ensure both strategies are represented.
         """
         signals = []
 
@@ -281,8 +281,8 @@ class TradingDataReader:
                     'symbol': row.get('symbol', ''),
                     'signal': row.get('signal', 0),
                     'price': row.get('price', 0),
-                    'strategy': row.get('strategy', 'CTA'),
-                    # DGT-specific fields
+                    'strategy': row.get('strategy', 'Trend'),
+                    # Grid-specific fields
                     'grid_level': row.get('grid_level', ''),
                     'grid_break': row.get('grid_break', ''),
                     'amount': row.get('amount', ''),
@@ -384,8 +384,8 @@ class TradingDataReader:
 
         return symbol_perf
 
-    def read_dgt_status_from_log(self) -> Dict[str, DGTStatus]:
-        """Parse DGT status from Paper Trading log file.
+    def read_dgt_status_from_log(self) -> Dict[str, GridStatus]:
+        """Parse Grid status from Paper Trading log file.
 
         Parses log entries like:
         BTCUSDT: 🟢stable | ADX=24.1 ⚡ TREND FORMING | ✅ TRADING
@@ -394,7 +394,7 @@ class TradingDataReader:
         """
         import re
 
-        dgt_status: Dict[str, DGTStatus] = {}
+        dgt_status: Dict[str, GridStatus] = {}
 
         # Try to find log file in common locations (prefer nohup_output.log first)
         log_paths = [
@@ -412,16 +412,16 @@ class TradingDataReader:
             return dgt_status
 
         try:
-            # Read last 500 lines to find recent DGT status
+            # Read last 500 lines to find recent Grid status
             with open(log_file, 'r') as f:
                 lines = f.readlines()[-500:]
 
-            # Find the most recent DGT Status Summary block
+            # Find the most recent Grid Status Summary block
             current_symbol = None
             status_block_start = -1
 
             for i, line in enumerate(lines):
-                if '📐 DGT Status Summary:' in line:
+                if '📐 Grid Status Summary:' in line:
                     status_block_start = i
 
             if status_block_start < 0:
@@ -449,7 +449,7 @@ class TradingDataReader:
                     adx = float(symbol_match.group(4))
                     can_trade = symbol_match.group(6) == '✅'
 
-                    dgt_status[current_symbol] = DGTStatus(
+                    dgt_status[current_symbol] = GridStatus(
                         symbol=current_symbol,
                         adx=adx,
                         state=state,
@@ -476,7 +476,7 @@ class TradingDataReader:
                         dgt_status[current_symbol].level = int(inv_match.group(3))
 
                 # Stop parsing if we reach next log section
-                if 'CTA Signals:' in line or 'CTA Status' in line:
+                if 'Trend Signals:' in line or 'Trend Status' in line:
                     break
 
         except Exception as e:
@@ -485,10 +485,10 @@ class TradingDataReader:
         return dgt_status
 
     def read_cta_positions_from_log(self) -> Dict[str, PositionRecord]:
-        """Parse CTA positions from Paper Trading log file.
+        """Parse Trend positions from Paper Trading log file.
 
         Parses log entries like:
-        📊 CTA Position: ETHUSDT | LONG | Size: 0.0081 | Entry: 3316.83 | Current: 3320.50 | P&L: +3.50
+        📊 Trend Position: ETHUSDT | LONG | Size: 0.0081 | Entry: 3316.83 | Current: 3320.50 | P&L: +3.50
         """
         import re
 
@@ -502,9 +502,9 @@ class TradingDataReader:
             with open(log_file, 'r') as f:
                 lines = f.readlines()[-500:]
 
-            # Pattern for CTA Position log line
+            # Pattern for Trend Position log line
             cta_pattern = re.compile(
-                r'CTA Position:\s*(\w+USDT)\s*\|\s*(LONG|SHORT)\s*\|\s*Size:\s*([\d.]+)\s*\|\s*'
+                r'Trend Position:\s*(\w+USDT)\s*\|\s*(LONG|SHORT)\s*\|\s*Size:\s*([\d.]+)\s*\|\s*'
                 r'Entry:\s*([\d.]+)\s*\|\s*Current:\s*([\d.]+)\s*\|\s*P&L:\s*([+-]?[\d.]+)'
             )
 
@@ -561,8 +561,8 @@ class TradingMonitor:
         self.health: Optional[HealthSnapshot] = None
         self.risk_events: List[RiskEvent] = []
         self.symbol_performance: Dict[str, SymbolPerformance] = {}
-        self.dgt_status: Dict[str, DGTStatus] = {}
-        self.cta_positions: Dict[str, PositionRecord] = {}  # CTA open positions
+        self.dgt_status: Dict[str, GridStatus] = {}
+        self.cta_positions: Dict[str, PositionRecord] = {}  # Trend open positions
 
         # Config data (loaded once)
         self.paper_trading_config: Dict[str, Any] = {}
@@ -612,7 +612,7 @@ class TradingMonitor:
                 'signal_cooldown_seconds': default_config.signal_cooldown_seconds,
             }
 
-            # Load CTA asset-specific configs
+            # Load Trend asset-specific configs
             try:
                 from config.cta_paper_trading_config_v2 import ASSET_CONFIG, DEFAULT_CONFIG
                 self.cta_asset_configs = {
@@ -638,7 +638,7 @@ class TradingMonitor:
                 return str(p)
         return None
 
-    def _calculate_adx_for_symbol(self, symbol: str) -> Optional[DGTStatus]:
+    def _calculate_adx_for_symbol(self, symbol: str) -> Optional[GridStatus]:
         """Calculate current ADX for a symbol using crypto-trader utilities."""
         if not self.crypto_trader_path:
             return None
@@ -692,7 +692,7 @@ class TradingMonitor:
                 state = "GRID_STABLE"
                 can_trade = True
 
-            return DGTStatus(
+            return GridStatus(
                 symbol=symbol,
                 adx=adx,
                 state=state,
@@ -720,14 +720,14 @@ class TradingMonitor:
 
         text.append("\n", style="")
         text.append("Multi-Strategy Paper Trading Dashboard | ", style="dim")
-        text.append("CTA + DGT", style="bold yellow")
+        text.append("Trend + Grid", style="bold yellow")
         text.append(f"\nLast Update: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", style="dim")
 
         return Panel(
             text,
             box=box.DOUBLE,
             border_style="cyan",
-            title="[bold white]Quant Team v2[/bold white]",
+            title="[bold white]Strategy v2[/bold white]",
             subtitle="[dim]Press 1-2 to switch tabs, q to quit[/dim]"
         )
 
@@ -757,7 +757,7 @@ class TradingMonitor:
         text.append("\n📊 Asset Breakdown\n", style="bold cyan")
         text.append(f"  Cash:     ", style="dim")
         text.append(f"${perf.current_capital:,.2f}\n", style="white")
-        text.append(f"  DGT Inv:  ", style="dim")
+        text.append(f"  Grid Inv:  ", style="dim")
         text.append(f"${perf.dgt_inventory_value:,.2f}", style="yellow")
         text.append(f" ({perf.dgt_unrealized_pnl:+.2f})\n", style=dgt_pnl_color)
 
@@ -981,27 +981,27 @@ class TradingMonitor:
 
         cta_status = "🟢" if cta_running else "🔴"
         dgt_status = "🟢" if dgt_running else "🔴"
-        table.add_row("Status", f"{cta_status}CTA {dgt_status}DGT")
+        table.add_row("Status", f"{cta_status}Trend {dgt_status}Grid")
 
-        # 3. CTA Position - show actual open positions from log
+        # 3. Trend Position - show actual open positions from log
         if self.cta_positions:
             for symbol, pos in self.cta_positions.items():
                 side_emoji = "🟢" if pos.side == "long" else "🔴"
                 pnl_color = "green" if pos.unrealized_pnl >= 0 else "red"
                 short_symbol = symbol[:3]  # BTC, ETH, SOL
                 table.add_row(
-                    f"CTA {short_symbol}",
+                    f"Trend {short_symbol}",
                     f"{side_emoji}{pos.side.upper()[:1]} [{pnl_color}]${pos.unrealized_pnl:+.1f}[/]"
                 )
         else:
-            table.add_row("CTA", "[dim]FLAT[/]")
+            table.add_row("Trend", "[dim]FLAT[/]")
 
-        # 4. DGT Activity
+        # 4. Grid Activity
         dgt_active = sum(1 for s in dgt_signals if int(s.get('signal', 0)) in [1, -1])
         if dgt_active > 0:
-            table.add_row("DGT", f"[green]{dgt_active} trade[/]")
+            table.add_row("Grid", f"[green]{dgt_active} trade[/]")
         else:
-            table.add_row("DGT", "[cyan]HOLD[/]")
+            table.add_row("Grid", "[cyan]HOLD[/]")
 
         return Panel(
             table,
@@ -1044,8 +1044,8 @@ class TradingMonitor:
         dgt_pnl = perf.dgt_unrealized_pnl
         cta_color = "green" if cta_pnl >= 0 else "red"
         dgt_color = "green" if dgt_pnl >= 0 else "red"
-        table.add_row("CTA", f"[{cta_color}]${cta_pnl:+.0f}[/]")
-        table.add_row("DGT", f"[{dgt_color}]${dgt_pnl:+.0f}[/]")
+        table.add_row("Trend", f"[{cta_color}]${cta_pnl:+.0f}[/]")
+        table.add_row("Grid", f"[{dgt_color}]${dgt_pnl:+.0f}[/]")
 
         return Panel(
             table,
@@ -1054,7 +1054,7 @@ class TradingMonitor:
         )
 
     def create_trades_panel(self) -> Panel:
-        """Create recent trades panel with CTA/DGT distinction."""
+        """Create recent trades panel with Trend/Grid distinction."""
         if not self.trades:
             return Panel(
                 "[yellow]No trades yet...[/yellow]",
@@ -1076,10 +1076,10 @@ class TradingMonitor:
 
             # Determine strategy type from symbol
             is_dgt = "_dgt" in trade.symbol.lower()
-            strategy_badge = "[yellow]DGT[/yellow]" if is_dgt else "[cyan]CTA[/cyan]"
+            strategy_badge = "[yellow]Grid[/yellow]" if is_dgt else "[cyan]Trend[/cyan]"
 
             # Clean symbol name
-            clean_symbol = trade.symbol.replace("USDT", "").replace("_dgt", "").replace("_DGT", "")
+            clean_symbol = trade.symbol.replace("USDT", "").replace("_dgt", "").replace("_Grid", "")
 
             table.add_row(
                 trade.exit_time.strftime("%m-%d %H:%M") if trade.exit_time else "",
@@ -1097,7 +1097,7 @@ class TradingMonitor:
         )
 
     def create_signals_panel(self) -> Panel:
-        """Create recent signals panel with CTA/DGT distinction."""
+        """Create recent signals panel with Trend/Grid distinction."""
         if not self.signals:
             return Panel(
                 "[yellow]No signals yet...[/yellow]",
@@ -1118,7 +1118,7 @@ class TradingMonitor:
 
             # Determine signal display based on strategy
             if strategy == 'dgt':
-                strategy_badge = "[yellow]DGT[/yellow]"
+                strategy_badge = "[yellow]Grid[/yellow]"
                 if sig_value == 1:
                     sig_text = "[green bold]BUY[/green bold]"
                 elif sig_value == -1:
@@ -1128,7 +1128,7 @@ class TradingMonitor:
                 else:
                     sig_text = "[dim]-[/dim]"
             else:
-                strategy_badge = "[cyan]CTA[/cyan]"
+                strategy_badge = "[cyan]Trend[/cyan]"
                 if sig_value == 1:
                     sig_text = "[green bold]LONG[/green bold]"
                 elif sig_value == -1:
@@ -1161,11 +1161,11 @@ class TradingMonitor:
         )
 
     def create_dgt_adx_panel(self) -> Panel:
-        """Create DGT status panel showing detailed grid trading info."""
+        """Create Grid status panel showing detailed grid trading info."""
         if not self.dgt_status:
             return Panel(
-                "[yellow]Loading DGT data...[/yellow]",
-                title="[bold]📐 DGT Grid Status[/bold]",
+                "[yellow]Loading Grid data...[/yellow]",
+                title="[bold]📐 Grid Grid Status[/bold]",
                 border_style="yellow"
             )
 
@@ -1230,14 +1230,14 @@ class TradingMonitor:
 
         return Panel(
             text,
-            title="[bold]📐 DGT Grid Status[/bold]",
+            title="[bold]📐 Grid Grid Status[/bold]",
             border_style="magenta"
         )
 
     def create_strategy_config_panel(self) -> Panel:
-        """Create strategy configuration panel showing Quant Team v2 params."""
+        """Create strategy configuration panel showing Strategy v2 params."""
         text = Text()
-        text.append("Quant Team v2 Configuration\n", style="bold cyan")
+        text.append("Strategy v2 Configuration\n", style="bold cyan")
         text.append("━" * 30 + "\n", style="dim")
 
         # Per-symbol config (from paper_trading_engine.py)
@@ -1274,10 +1274,10 @@ class TradingMonitor:
         if config:
             table.add_row("Initial Capital", f"${config.get('initial_capital', 0):,.0f}")
             table.add_row("Leverage", f"{config.get('leverage', 0)}x")
-            table.add_row("CTA Enabled", "✅" if config.get('enable_cta') else "❌")
-            table.add_row("DGT Enabled", "✅" if config.get('enable_dgt') else "❌")
-            table.add_row("CTA Capital", f"{config.get('cta_capital_ratio', 0)*100:.0f}%")
-            table.add_row("DGT Capital", f"{config.get('dgt_capital_ratio', 0)*100:.0f}%")
+            table.add_row("Trend Enabled", "✅" if config.get('enable_cta') else "❌")
+            table.add_row("Grid Enabled", "✅" if config.get('enable_dgt') else "❌")
+            table.add_row("Trend Capital", f"{config.get('cta_capital_ratio', 0)*100:.0f}%")
+            table.add_row("Grid Capital", f"{config.get('dgt_capital_ratio', 0)*100:.0f}%")
             table.add_row("Global Stop Loss", f"{config.get('global_stop_loss_pct', 0):.0f}%")
         else:
             table.add_row("Status", "[yellow]Config not loaded[/yellow]")
@@ -1310,7 +1310,7 @@ class TradingMonitor:
         )
 
     def create_config_cta_panel(self) -> Panel:
-        """Create panel showing CTA strategy parameters."""
+        """Create panel showing Trend strategy parameters."""
         config = self.paper_trading_config
         asset_configs = self.cta_asset_configs.get('assets', {})
 
@@ -1345,12 +1345,12 @@ class TradingMonitor:
 
         return Panel(
             table,
-            title="[bold]📈 CTA Parameters (USDT)[/bold]",
+            title="[bold]📈 Trend Parameters (USDT)[/bold]",
             border_style="cyan"
         )
 
     def create_config_dgt_panel(self) -> Panel:
-        """Create panel showing DGT strategy parameters."""
+        """Create panel showing Grid strategy parameters."""
         config = self.paper_trading_config
 
         table = Table(box=box.SIMPLE, padding=(0, 1), show_header=False)
@@ -1367,7 +1367,7 @@ class TradingMonitor:
 
         return Panel(
             table,
-            title="[bold]📐 DGT Parameters (USDT)[/bold]",
+            title="[bold]📐 Grid Parameters (USDT)[/bold]",
             border_style="yellow"
         )
 
@@ -1419,7 +1419,7 @@ class TradingMonitor:
         Professional layout focusing on:
         1. Execution Verification (System Pulse)
         2. Performance Metrics
-        3. Strategy Status (DGT/CTA)
+        3. Strategy Status (Grid/Trend)
         """
         layout = Layout()
 
@@ -1450,7 +1450,7 @@ class TradingMonitor:
             Layout(name="signals", ratio=1)
         )
 
-        # Right: DGT Status + Health + Risk
+        # Right: Grid Status + Health + Risk
         layout["right"].split_column(
             Layout(name="dgt_adx", ratio=3),
             Layout(name="health", ratio=2),
@@ -1473,10 +1473,10 @@ class TradingMonitor:
         # Body: two columns (sidebar + main content)
         layout["body"].split_row(
             Layout(name="left", ratio=1),
-            Layout(name="right", ratio=2)  # Give more space to CTA table
+            Layout(name="right", ratio=2)  # Give more space to Trend table
         )
 
-        # Left: General + Timeframes + DGT + Risk + Fees
+        # Left: General + Timeframes + Grid + Risk + Fees
         layout["left"].split_column(
             Layout(name="general", ratio=2),
             Layout(name="timeframes", ratio=1),
@@ -1485,7 +1485,7 @@ class TradingMonitor:
             Layout(name="fees", ratio=1)
         )
 
-        # Right: CTA params (full width for table)
+        # Right: Trend params (full width for table)
         layout["right"].split_column(
             Layout(name="cta_params", ratio=1)
         )
@@ -1510,20 +1510,20 @@ class TradingMonitor:
         self.risk_events = self.reader.read_risk_events()
         self.symbol_performance = self.reader.calculate_symbol_performance(self.trades)
 
-        # Update DGT ADX status (less frequently to avoid slowdown)
+        # Update Grid ADX status (less frequently to avoid slowdown)
         self._update_dgt_status()
 
-        # Update CTA positions
+        # Update Trend positions
         self._update_cta_positions()
 
     def _update_cta_positions(self) -> None:
-        """Update CTA positions from Paper Trading log."""
+        """Update Trend positions from Paper Trading log."""
         self.cta_positions = self.reader.read_cta_positions_from_log()
 
     def _update_dgt_status(self) -> None:
-        """Update DGT status from Paper Trading log.
+        """Update Grid status from Paper Trading log.
 
-        Reads DGT status directly from the Paper Trading log file
+        Reads Grid status directly from the Paper Trading log file
         which contains grid bounds, inventory, ADX, and state info.
         """
         # Only update every 5 seconds to reduce load
@@ -1533,7 +1533,7 @@ class TradingMonitor:
         if (datetime.now() - self._last_adx_update).seconds < 5:
             return
 
-        # Read DGT status from Paper Trading log
+        # Read Grid status from Paper Trading log
         dgt_from_log = self.reader.read_dgt_status_from_log()
         if dgt_from_log:
             self.dgt_status = dgt_from_log
@@ -1565,7 +1565,7 @@ class TradingMonitor:
             layout["trades"].update(self.create_trades_panel())
             layout["signals"].update(self.create_signals_panel())
 
-            # Right: DGT Status + Health + Risk
+            # Right: Grid Status + Health + Risk
             layout["dgt_adx"].update(self.create_dgt_adx_panel())
             layout["health"].update(self.create_health_panel())
             layout["risk"].update(self.create_risk_events_panel())
